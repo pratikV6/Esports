@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Joker vs Raze — Monthly League</title>
+
+  <!-- PWA & Mobile Home Screen Meta Tags -->
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Monthly League" />
+  <link id="app-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230f172a'/%3E%3Ctext x='50' y='58' font-family='sans-serif' font-size='36' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EJ%C2%B7R%3C/text%3E%3C/svg%3E" />
+  <link id="apple-touch-icon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230f172a'/%3E%3Ctext x='50' y='58' font-family='sans-serif' font-size='36' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EJ%C2%B7R%3C/text%3E%3C/svg%3E" />
+  <link id="app-manifest" rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22Monthly%20League%22%2C%22short_name%22%3A%22League%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23f8fafc%22%2C%22theme_color%22%3A%22%230f172a%22%7D" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Ensure smooth mobile scrolling and disable tap highlight flash */
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    /* Safe-area spacing when installed as a standalone mobile app */
+    .safe-top {
+      padding-top: max(1.5rem, env(safe-area-inset-top));
+    }
+    .safe-bottom {
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+    /* Subtle view transition animation */
+    .view-enter {
+      animation: fadeSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  </style>
+</head>
+<body class="min-h-[100dvh] flex flex-col items-center justify-center bg-slate-100 sm:p-4">
+
+  <!-- Mobile App Shell -->
+  <main class="w-full max-w-md min-h-[100dvh] sm:min-h-[700px] sm:max-h-[840px] bg-white sm:rounded-3xl sm:shadow-xl sm:border sm:border-slate-200/80 flex flex-col justify-between overflow-hidden relative">
+
+    <!-- Top App Bar -->
+    <header class="px-5 safe-top pb-4 border-b border-slate-100 flex items-center justify-between bg-white sticky top-0 z-10">
+      <div id="header-left" class="flex items-center gap-2">
+        <!-- Dynamically populated (Menu title or Back to Menu button) -->
+      </div>
+      <div id="header-right" class="text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full">
+        <!-- Current Date Badge -->
+      </div>
+    </header>
+
+    <!-- Non-intrusive Toast Notification for Monthly Match Results -->
+    <div id="toast-container" class="px-5 pt-3 pointer-events-none">
+      <div id="toast" class="hidden rounded-2xl bg-slate-900 text-white px-4 py-3 text-sm shadow-lg flex items-center justify-between transition-all duration-200">
+        <span id="toast-message" class="font-medium"></span>
+        <span id="toast-badge" class="text-[11px] uppercase tracking-wider font-semibold bg-white/15 px-2 py-0.5 rounded-full ml-2"></span>
+      </div>
+    </div>
+
+    <!-- Main Dynamic View Area -->
+    <section id="app-view" class="flex-1 px-5 py-5 overflow-y-auto flex flex-col">
+      <!-- Content injected by render() -->
+    </section>
+
+    <!-- Minimal Footer -->
+    <footer class="px-5 safe-bottom pt-3.5 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between text-xs text-slate-400">
+      <div class="flex items-center gap-2">
+        <span>1v1 Circuit</span>
+        <button
+          id="btn-install-app"
+          type="button"
+          onclick="handleInstallClick()"
+          class="hidden inline-flex items-center gap-1 text-slate-700 bg-slate-200/70 hover:bg-slate-200 font-semibold px-2.5 py-1 rounded-full transition"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Install App</span>
+        </button>
+      </div>
+      <div id="reset-controls">
+        <button id="btn-reset-prompt" type="button" class="text-slate-400 hover:text-slate-600 font-medium py-1 px-2 rounded-lg transition">
+          Reset
+        </button>
+      </div>
+    </footer>
+
+    <!-- Install Guide Modal (for iOS Safari & manual browser install) -->
+    <div id="install-modal" class="hidden absolute inset-0 z-30 bg-slate-900/40 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-4">
+      <div class="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl border border-slate-100 view-enter">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base font-bold text-slate-900">Install on Your Phone</h2>
+          <button
+            type="button"
+            onclick="closeInstallModal()"
+            class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center transition"
+            aria-label="Close install instructions"
+          >
+            ✕
+          </button>
+        </div>
+        <p class="text-xs text-slate-500 leading-relaxed mb-4">
+          Add <span class="font-semibold text-slate-700">Monthly League</span> to your Home Screen to use it like a native app:
+        </p>
+        <div class="space-y-2.5 text-xs text-slate-700 mb-5">
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
+            <div class="font-semibold text-slate-900 mb-0.5">Android (Chrome / Edge)</div>
+            <div class="text-slate-500">Tap the browser menu (<span class="font-semibold text-slate-700">⋮</span>) in the top right, then tap <span class="font-semibold text-slate-700">Install app</span> or <span class="font-semibold text-slate-700">Add to Home screen</span>.</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
+            <div class="font-semibold text-slate-900 mb-0.5">iPhone (Safari)</div>
+            <div class="text-slate-500">Tap the <span class="font-semibold text-slate-700">Share</span> button at the bottom, scroll down, and tap <span class="font-semibold text-slate-700">Add to Home Screen</span>.</div>
+          </div>
+        </div>
+        <button
+          type="button"
+          onclick="closeInstallModal()"
+          class="w-full py-3 rounded-2xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition"
+        >
+          Got it
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    /**
+     * Application State & Constants
+     * Tracks current month index (0 = Jan, Year 1), player records, and monthly history.
+     */
+    const MONTHS = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+
+    const STORAGE_KEY = 'joker_raze_monthly_league_v1';
+
+    // Default initial state starting at Jan, Year 1
+    function getInitialState() {
+      return {
+        currentView: 'menu', // 'menu' | 'players' | 'monthlies'
+        monthIndex: 0,       // 0 => Jan, Year 1
+        selectedHistoryIndex: null, // Index into history array when viewing Monthlies
+        players: {
+          joker: { id: 'joker', name: 'Joker', wins: 0, losses: 0 },
+          raze: { id: 'raze', name: 'Raze', wins: 0, losses: 0 }
+        },
+        history: [] // Array of { monthIndex, label, winnerId, loserId }
+      };
+    }
+
+    let state = loadState();
+    let toastTimeout = null;
+    let confirmReset = false;
+
+    /**
+     * Loads saved league state from localStorage safely.
+     */
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getInitialState();
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.monthIndex === 'number' && parsed.players && Array.isArray(parsed.history)) {
+          return {
+            ...getInitialState(),
+            ...parsed,
+            currentView: 'menu' // Always land on the Menu on fresh open
+          };
+        }
+      } catch (err) {
+        console.warn('Could not load saved state, starting fresh.', err);
+      }
+      return getInitialState();
+    }
+
+    /**
+     * Persists current league state to localStorage.
+     */
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.warn('Could not save state.', err);
+      }
+    }
+
+    /**
+     * Converts a 0-based monthIndex into human-readable Month and Year.
+     * Example: 0 -> "Jan, Year 1", 12 -> "Jan, Year 2"
+     */
+    function formatTime(monthIndex) {
+      const monthName = MONTHS[monthIndex % 12];
+      const yearNumber = Math.floor(monthIndex / 12) + 1;
+      return `${monthName}, Year ${yearNumber}`;
+    }
+
+    /**
+     * Short format for compact badges.
+     * Example: 0 -> "Jan Y1"
+     */
+    function formatShortTime(monthIndex) {
+      const monthName = MONTHS[monthIndex % 12];
+      const yearNumber = Math.floor(monthIndex / 12) + 1;
+      return `${monthName} Y${yearNumber}`;
+    }
+
+    /**
+     * Simulates the current month's match randomly between Joker and Raze,
+     * records the result, updates wins/losses, and advances time by 1 month.
+     */
+    function progressTime() {
+      const playedMonthIndex = state.monthIndex;
+      const playedLabel = formatTime(playedMonthIndex);
+
+      // Completely random 50/50 outcome between Joker and Raze
+      const jokerWins = Math.random() < 0.5;
+      const winnerId = jokerWins ? 'joker' : 'raze';
+      const loserId = jokerWins ? 'raze' : 'joker';
+
+      // Update player win/loss records
+      state.players[winnerId].wins += 1;
+      state.players[loserId].losses += 1;
+
+      // Record monthly result
+      state.history.push({
+        monthIndex: playedMonthIndex,
+        label: playedLabel,
+        winnerId,
+        loserId
+      });
+
+      // Point selected month in Monthlies view to the newly completed month
+      state.selectedHistoryIndex = state.history.length - 1;
+
+      // Advance calendar to next month
+      state.monthIndex += 1;
+
+      saveState();
+      render();
+
+      // Show instant subtle feedback on the menu
+      const winnerName = state.players[winnerId].name;
+      showToast(`${winnerName} won ${formatShortTime(playedMonthIndex)}`, 'Result');
+    }
+
+    /**
+     * Displays a temporary toast message at the top of the app.
+     */
+    function showToast(message, badgeText) {
+      const toastEl = document.getElementById('toast');
+      const msgEl = document.getElementById('toast-message');
+      const badgeEl = document.getElementById('toast-badge');
+
+      msgEl.textContent = message;
+      badgeEl.textContent = badgeText;
+      toastEl.classList.remove('hidden');
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toastEl.classList.add('hidden');
+      }, 2600);
+    }
+
+    /**
+     * Navigates between 'menu', 'players', and 'monthlies'.
+     */
+    function navigateTo(view) {
+      state.currentView = view;
+      if (view === 'monthlies' && state.history.length > 0 && state.selectedHistoryIndex === null) {
+        state.selectedHistoryIndex = state.history.length - 1;
+      }
+      confirmReset = false;
+      render();
+    }
+
+    /**
+     * Computes ranked player list sorted by wins (descending).
+     * Handles ties cleanly so equal wins share the same rank number.
+     */
+    function getRankedPlayers() {
+      const list = [
+        { ...state.players.joker },
+        { ...state.players.raze }
+      ];
+
+      // Sort by wins descending, then fewer losses
+      list.sort((a, b) => {
+        if (b.wins !== a.wins) return b.wins - a.wins;
+        return a.losses - b.losses;
+      });
+
+      const isTied = list[0].wins === list[1].wins;
+
+      return list.map((player, index) => {
+        const totalGames = player.wins + player.losses;
+        const winRate = totalGames > 0 ? Math.round((player.wins / totalGames) * 100) : 0;
+        const rank = isTied ? 1 : index + 1;
+        return {
+          ...player,
+          rank,
+          isTied,
+          totalGames,
+          winRate
+        };
+      });
+    }
+
+    /**
+     * Renders the top header based on current view.
+     */
+    function renderHeader() {
+      const headerLeft = document.getElementById('header-left');
+      const headerRight = document.getElementById('header-right');
+
+      headerRight.textContent = formatTime(state.monthIndex);
+
+      if (state.currentView === 'menu') {
+        headerLeft.innerHTML = `
+          <span class="w-2.5 h-2.5 rounded-full bg-slate-900 inline-block"></span>
+          <h1 class="text-base font-semibold tracking-tight text-slate-900">Menu</h1>
+        `;
+      } else {
+        const title = state.currentView === 'players' ? 'Players' : 'Monthlies';
+        headerLeft.innerHTML = `
+          <button
+            type="button"
+            onclick="navigateTo('menu')"
+            class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 py-1.5 px-2.5 -ml-2.5 rounded-xl hover:bg-slate-100 active:bg-slate-200 transition"
+            aria-label="Back to Menu"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+            <span>Menu</span>
+          </button>
+          <span class="text-slate-300">/</span>
+          <h1 class="text-base font-semibold tracking-tight text-slate-900">${title}</h1>
+        `;
+      }
+    }
+
+    /**
+     * Renders the primary Menu view with Time, Progress Time control,
+     * and the two menu options: Players and Monthlies.
+     */
+    function renderMenuView() {
+      const lastMatch = state.history.length > 0 ? state.history[state.history.length - 1] : null;
+      const lastWinnerName = lastMatch ? state.players[lastMatch.winnerId].name : null;
+
+      return `
+        <div class="view-enter flex-1 flex flex-col justify-between gap-6">
+          <!-- Current Time Card -->
+          <div class="rounded-3xl bg-slate-50 border border-slate-200/80 p-6 flex flex-col items-center text-center">
+            <span class="text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-1.5">Current Time</span>
+            <div class="text-3xl font-bold tracking-tight text-slate-900 mb-1">
+              ${formatTime(state.monthIndex)}
+            </div>
+            <p class="text-xs text-slate-500 mb-5">
+              ${state.history.length === 0
+                ? 'Season ready • 0 months played'
+                : `${state.history.length} ${state.history.length === 1 ? 'month' : 'months'} completed`}
+            </p>
+
+            <!-- Progress Time Action Button -->
+            <button
+              type="button"
+              onclick="progressTime()"
+              class="w-full py-3.5 px-5 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2"
+            >
+              <span>Progress Time</span>
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+              </svg>
+            </button>
+            <span class="text-[11px] text-slate-400 mt-2.5">
+              Simulates ${formatShortTime(state.monthIndex)} & advances to ${formatShortTime(state.monthIndex + 1)}
+            </span>
+          </div>
+
+          <!-- Two Menu Options: Players & Monthlies -->
+          <div class="flex flex-col gap-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 px-1">Menu Options</span>
+
+            <!-- Option 1: Players -->
+            <button
+              type="button"
+              onclick="navigateTo('players')"
+              class="w-full text-left p-5 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 hover:bg-slate-50/70 active:scale-[0.99] transition flex items-center justify-between group"
+            >
+              <div class="flex items-center gap-4">
+                <div class="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                </div>
+                <div>
+                  <div class="text-base font-semibold text-slate-900">Players</div>
+                  <div class="text-xs text-slate-500 mt-0.5">Joker & Raze • Wins, losses & ranking</div>
+                </div>
+              </div>
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-400 group-hover:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+
+            <!-- Option 2: Monthlies -->
+            <button
+              type="button"
+              onclick="navigateTo('monthlies')"
+              class="w-full text-left p-5 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 hover:bg-slate-50/70 active:scale-[0.99] transition flex items-center justify-between group"
+            >
+              <div class="flex items-center gap-4">
+                <div class="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                </div>
+                <div>
+                  <div class="text-base font-semibold text-slate-900">Monthlies</div>
+                  <div class="text-xs text-slate-500 mt-0.5">
+                    ${lastMatch
+                      ? `Latest (${formatShortTime(lastMatch.monthIndex)}): ${lastWinnerName} won`
+                      : 'View monthly match results'}
+                  </div>
+                </div>
+              </div>
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-400 group-hover:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * Renders the Players view displaying Joker and Raze's rankings,
+     * wins, losses, and win percentages.
+     */
+    function renderPlayersView() {
+      const ranked = getRankedPlayers();
+
+      const cardsHtml = ranked.map((player) => {
+        const isJoker = player.id === 'joker';
+        const avatarBg = isJoker ? 'bg-violet-100 text-violet-700' : 'bg-rose-100 text-rose-700';
+        const rankBadge = player.isTied
+          ? `<span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Rank #1 (Tied)</span>`
+          : player.rank === 1
+            ? `<span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">Rank #1</span>`
+            : `<span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Rank #2</span>`;
+
+        return `
+          <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs">
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-2xl ${avatarBg} font-bold text-lg flex items-center justify-center">
+                  ${player.name.charAt(0)}
+                </div>
+                <div>
+                  <h2 class="text-lg font-bold text-slate-900 leading-tight">${player.name}</h2>
+                  <span class="text-xs text-slate-400">${player.totalGames} ${player.totalGames === 1 ? 'match' : 'matches'} played</span>
+                </div>
+              </div>
+              ${rankBadge}
+            </div>
+
+            <!-- Wins / Losses / Win Rate Grid -->
+            <div class="grid grid-cols-3 gap-2.5 pt-3 border-t border-slate-100">
+              <div class="rounded-2xl bg-emerald-50/70 p-3 text-center">
+                <div class="text-xl font-bold text-emerald-700">${player.wins}</div>
+                <div class="text-[11px] font-medium text-emerald-600 uppercase tracking-wide mt-0.5">Wins</div>
+              </div>
+              <div class="rounded-2xl bg-slate-50 p-3 text-center">
+                <div class="text-xl font-bold text-slate-700">${player.losses}</div>
+                <div class="text-[11px] font-medium text-slate-500 uppercase tracking-wide mt-0.5">Losses</div>
+              </div>
+              <div class="rounded-2xl bg-slate-50 p-3 text-center">
+                <div class="text-xl font-bold text-slate-700">${player.winRate}%</div>
+                <div class="text-[11px] font-medium text-slate-500 uppercase tracking-wide mt-0.5">Win Rate</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="view-enter flex-1 flex flex-col gap-4">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Standings</span>
+            <span class="text-xs text-slate-400">Sorted by Wins</span>
+          </div>
+          ${cardsHtml}
+        </div>
+      `;
+    }
+
+    /**
+     * Allows stepping through played months in the Monthlies view.
+     */
+    function selectHistoryMonth(index) {
+      if (index >= 0 && index < state.history.length) {
+        state.selectedHistoryIndex = index;
+        render();
+      }
+    }
+
+    /**
+     * Renders the Monthlies view displaying the result of the selected month
+     * as well as a clean scrollable log of all monthly results.
+     */
+    function renderMonthliesView() {
+      if (state.history.length === 0) {
+        return `
+          <div class="view-enter flex-1 flex flex-col items-center justify-center text-center px-4 py-10">
+            <div class="w-14 h-14 rounded-3xl bg-slate-100 text-slate-400 flex items-center justify-center mb-4">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <h2 class="text-base font-semibold text-slate-900 mb-1">No Monthly Results Yet</h2>
+            <p class="text-xs text-slate-500 max-w-[240px] leading-relaxed mb-6">
+              Currently in <span class="font-semibold text-slate-700">${formatTime(state.monthIndex)}</span>. Progress time from the Menu to simulate this month's match.
+            </p>
+            <button
+              type="button"
+              onclick="navigateTo('menu')"
+              class="px-5 py-3 rounded-2xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition"
+            >
+              Return to Menu
+            </button>
+          </div>
+        `;
+      }
+
+      const idx = state.selectedHistoryIndex !== null
+        ? Math.min(state.selectedHistoryIndex, state.history.length - 1)
+        : state.history.length - 1;
+
+      const match = state.history[idx];
+      const winner = state.players[match.winnerId];
+      const loser = state.players[match.loserId];
+      const isJokerWinner = winner.id === 'joker';
+
+      const hasPrev = idx > 0;
+      const hasNext = idx < state.history.length - 1;
+
+      // Build reverse-chronological history list
+      const historyRows = [...state.history].reverse().map((item, revIdx) => {
+        const originalIdx = state.history.length - 1 - revIdx;
+        const isSelected = originalIdx === idx;
+        const wName = state.players[item.winnerId].name;
+        const badgeColor = item.winnerId === 'joker'
+          ? 'bg-violet-100 text-violet-700'
+          : 'bg-rose-100 text-rose-700';
+
+        return `
+          <button
+            type="button"
+            onclick="selectHistoryMonth(${originalIdx})"
+            class="w-full px-4 py-3 rounded-2xl border text-left flex items-center justify-between transition ${
+              isSelected
+                ? 'border-slate-900 bg-slate-50'
+                : 'border-slate-100 bg-white hover:bg-slate-50/70'
+            }"
+          >
+            <span class="text-sm font-medium text-slate-800">${item.label}</span>
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${badgeColor}">
+              ${wName} won
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      return `
+        <div class="view-enter flex-1 flex flex-col gap-5">
+          <!-- Selected Month Result Card -->
+          <div class="rounded-3xl bg-slate-50 border border-slate-200/80 p-5">
+            <!-- Month Switcher Header -->
+            <div class="flex items-center justify-between mb-5">
+              <button
+                type="button"
+                onclick="selectHistoryMonth(${idx - 1})"
+                ${hasPrev ? '' : 'disabled'}
+                class="w-9 h-9 rounded-xl border border-slate-200 bg-white flex items-center justify-center text-slate-700 disabled:opacity-35 disabled:pointer-events-none hover:bg-slate-50 transition"
+                aria-label="Previous Month"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+
+              <div class="text-center">
+                <div class="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Monthly Result</div>
+                <div class="text-base font-bold text-slate-900">${match.label}</div>
+              </div>
+
+              <button
+                type="button"
+                onclick="selectHistoryMonth(${idx + 1})"
+                ${hasNext ? '' : 'disabled'}
+                class="w-9 h-9 rounded-xl border border-slate-200 bg-white flex items-center justify-center text-slate-700 disabled:opacity-35 disabled:pointer-events-none hover:bg-slate-50 transition"
+                aria-label="Next Month"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+
+            <!-- Winner Showcase -->
+            <div class="rounded-2xl bg-white border border-slate-200/80 p-5 text-center">
+              <div class="w-12 h-12 mx-auto rounded-2xl ${isJokerWinner ? 'bg-violet-100 text-violet-700' : 'bg-rose-100 text-rose-700'} font-bold text-lg flex items-center justify-center mb-2.5">
+                ${winner.name.charAt(0)}
+              </div>
+              <span class="inline-block text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 mb-1.5">
+                Winner
+              </span>
+              <h3 class="text-2xl font-bold text-slate-900">${winner.name}</h3>
+              <p class="text-xs text-slate-400 mt-1">Defeated ${loser.name}</p>
+            </div>
+          </div>
+
+          <!-- Past Months List -->
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between px-1">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">All Months (${state.history.length})</span>
+              <span class="text-[11px] text-slate-400">Tap to inspect</span>
+            </div>
+            <div class="flex flex-col gap-2 max-h-48 overflow-y-auto pr-0.5">
+              ${historyRows}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * Renders footer reset controls without using browser confirm() dialogs.
+     */
+    function renderResetControls() {
+      const container = document.getElementById('reset-controls');
+      if (!confirmReset) {
+        container.innerHTML = `
+          <button
+            type="button"
+            onclick="promptReset()"
+            class="text-slate-400 hover:text-slate-600 font-medium py-1 px-2 rounded-lg transition"
+          >
+            Reset
+          </button>
+        `;
+      } else {
+        container.innerHTML = `
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-500">Reset to Jan Y1?</span>
+            <button
+              type="button"
+              onclick="executeReset()"
+              class="text-rose-600 font-semibold py-1 px-2 rounded-lg bg-rose-50 hover:bg-rose-100 transition"
+            >
+              Yes
+            </button>
+            <button
+              type="button"
+              onclick="cancelReset()"
+              class="text-slate-500 font-medium py-1 px-2 rounded-lg hover:bg-slate-100 transition"
+            >
+              No
+            </button>
+          </div>
+        `;
+      }
+    }
+
+    function promptReset() {
+      confirmReset = true;
+      renderResetControls();
+    }
+
+    function cancelReset() {
+      confirmReset = false;
+      renderResetControls();
+    }
+
+    function executeReset() {
+      state = getInitialState();
+      confirmReset = false;
+      saveState();
+      render();
+      showToast('Reset to Jan, Year 1', 'Reset');
+    }
+
+    /**
+     * Main UI render loop.
+     */
+    function render() {
+      renderHeader();
+      renderResetControls();
+
+      const appView = document.getElementById('app-view');
+      if (state.currentView === 'menu') {
+        appView.innerHTML = renderMenuView();
+      } else if (state.currentView === 'players') {
+        appView.innerHTML = renderPlayersView();
+      } else if (state.currentView === 'monthlies') {
+        appView.innerHTML = renderMonthliesView();
+      }
+    }
+
+    // Initialize app on load
+    window.addEventListener('DOMContentLoaded', () => {
+      render();
+      setupPWA();
+    });
+
+    /**
+     * Generates crisp PNG app icons on an offscreen canvas and attaches a dynamic
+     * Web App Manifest so the app is installable directly from GitHub Pages.
+     */
+    let deferredInstallPrompt = null;
+
+    function createAppIconDataUrl(size) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // Dark slate background
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, size, size);
+
+      // Subtle inner ring
+      const pad = Math.round(size * 0.08);
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = Math.max(2, Math.round(size * 0.02));
+      ctx.strokeRect(pad, pad, size - pad * 2, size - pad * 2);
+
+      // Center monogram "J·R"
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `700 ${Math.round(size * 0.34)}px Inter, system-ui, -apple-system, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('J·R', size / 2, size * 0.51);
+
+      // Small emerald status dot at top-right
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.arc(size * 0.78, size * 0.22, size * 0.055, 0, Math.PI * 2);
+      ctx.fill();
+
+      return canvas.toDataURL('image/png');
+    }
+
+    function setupPWA() {
+      try {
+        const icon180 = createAppIconDataUrl(180);
+        const icon192 = createAppIconDataUrl(192);
+        const icon512 = createAppIconDataUrl(512);
+
+        // Set Apple Touch Icon and Favicon for iOS & desktop browsers
+        const appleIconEl = document.getElementById('apple-touch-icon');
+        const faviconEl = document.getElementById('app-favicon');
+        if (appleIconEl) appleIconEl.href = icon180;
+        if (faviconEl) faviconEl.href = icon192;
+
+        // Build Web App Manifest anchored to the current GitHub Pages URL
+        const isHttp = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+        const startUrl = isHttp ? window.location.href.split('#')[0] : './';
+        const scopeUrl = isHttp ? new URL('.', window.location.href).href : './';
+
+        const manifest = {
+          name: 'Monthly League — Joker vs Raze',
+          short_name: 'Monthly League',
+          description: 'Minimal 1v1 monthly rivalry tracker for Joker and Raze.',
+          start_url: startUrl,
+          scope: scopeUrl,
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#f8fafc',
+          theme_color: '#0f172a',
+          icons: [
+            { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+          ]
+        };
+
+        const manifestEl = document.getElementById('app-manifest');
+        if (manifestEl) {
+          manifestEl.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+        }
+
+        // Show Install button only when not already running as an installed standalone app
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        const installBtn = document.getElementById('btn-install-app');
+        if (!isStandalone && installBtn) {
+          installBtn.classList.remove('hidden');
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          if (installBtn) installBtn.classList.remove('hidden');
+        });
+
+        window.addEventListener('appinstalled', () => {
+          deferredInstallPrompt = null;
+          if (installBtn) installBtn.classList.add('hidden');
+          showToast('App installed on device', 'Installed');
+        });
+      } catch (err) {
+        console.warn('PWA setup skipped:', err);
+      }
+    }
+
+    async function handleInstallClick() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+      } else {
+        const modal = document.getElementById('install-modal');
+        if (modal) modal.classList.remove('hidden');
+      }
+    }
+
+    function closeInstallModal() {
+      const modal = document.getElementById('install-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+  </script>
+</body>
+</html>
