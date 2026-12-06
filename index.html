@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Joker vs Raze — Monthly League</title>
+  <title>Joker · Raze · Luki — Monthly League</title>
 
   <!-- PWA & Mobile Home Screen Meta Tags -->
   <meta name="theme-color" content="#0f172a" />
@@ -11,8 +11,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Monthly League" />
-  <link id="app-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230f172a'/%3E%3Ctext x='50' y='58' font-family='sans-serif' font-size='36' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EJ%C2%B7R%3C/text%3E%3C/svg%3E" />
-  <link id="apple-touch-icon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230f172a'/%3E%3Ctext x='50' y='58' font-family='sans-serif' font-size='36' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EJ%C2%B7R%3C/text%3E%3C/svg%3E" />
+  <link id="app-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230f172a'/%3E%3Ctext x='50' y='58' font-family='sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EJ%C2%B7R%C2%B7L%3C/text%3E%3C/svg%3E" />
+  <link id="apple-touch-icon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230f172a'/%3E%3Ctext x='50' y='58' font-family='sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EJ%C2%B7R%C2%B7L%3C/text%3E%3C/svg%3E" />
   <link id="app-manifest" rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22Monthly%20League%22%2C%22short_name%22%3A%22League%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23f8fafc%22%2C%22theme_color%22%3A%22%230f172a%22%7D" />
 
   <!-- Tailwind CSS -->
@@ -165,19 +165,38 @@
       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
     ];
 
-    const STORAGE_KEY = 'joker_raze_monthly_league_v1';
+    const PLAYER_IDS = ['joker', 'raze', 'luki'];
+
+    const PLAYER_STYLES = {
+      joker: {
+        avatar: 'bg-violet-100 text-violet-700',
+        pill: 'bg-violet-100 text-violet-700'
+      },
+      raze: {
+        avatar: 'bg-rose-100 text-rose-700',
+        pill: 'bg-rose-100 text-rose-700'
+      },
+      luki: {
+        avatar: 'bg-sky-100 text-sky-700',
+        pill: 'bg-sky-100 text-sky-700'
+      }
+    };
+
+    const STORAGE_KEY = 'joker_raze_luki_league_v2';
 
     // Default initial state starting at Jan, Year 1
     function getInitialState() {
       return {
         currentView: 'menu', // 'menu' | 'players' | 'monthlies'
-        monthIndex: 0,       // 0 => Jan, Year 1
-        selectedHistoryIndex: null, // Index into history array when viewing Monthlies
+        monthIndex: 0,       // 0 => Jan, Year 1 (11 => Dec, Year 1 Worlds)
+        playerSortBy: 'wins', // 'wins' | 'worlds'
+        selectedHistoryIndex: null, // null => all months list, number => detail view of that month's battles
         players: {
-          joker: { id: 'joker', name: 'Joker', wins: 0, losses: 0 },
-          raze: { id: 'raze', name: 'Raze', wins: 0, losses: 0 }
+          joker: { id: 'joker', name: 'Joker', wins: 0, losses: 0, worlds: 0 },
+          raze: { id: 'raze', name: 'Raze', wins: 0, losses: 0, worlds: 0 },
+          luki: { id: 'luki', name: 'Luki', wins: 0, losses: 0, worlds: 0 }
         },
-        history: [] // Array of { monthIndex, label, winnerId, loserId }
+        history: [] // Array of monthly or Worlds event records with all battles
       };
     }
 
@@ -193,11 +212,19 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return getInitialState();
         const parsed = JSON.parse(raw);
-        if (typeof parsed.monthIndex === 'number' && parsed.players && Array.isArray(parsed.history)) {
+        if (
+          typeof parsed.monthIndex === 'number' &&
+          parsed.players &&
+          parsed.players.joker &&
+          parsed.players.raze &&
+          parsed.players.luki &&
+          Array.isArray(parsed.history)
+        ) {
           return {
             ...getInitialState(),
             ...parsed,
-            currentView: 'menu' // Always land on the Menu on fresh open
+            currentView: 'menu', // Always land on the Menu on fresh open
+            selectedHistoryIndex: null
           };
         }
       } catch (err) {
@@ -215,6 +242,13 @@
       } catch (err) {
         console.warn('Could not save state.', err);
       }
+    }
+
+    /**
+     * Checks if a given 0-based monthIndex is December (Worlds month).
+     */
+    function isWorldsMonth(monthIndex) {
+      return monthIndex % 12 === 11;
     }
 
     /**
@@ -238,42 +272,145 @@
     }
 
     /**
-     * Simulates the current month's match randomly between Joker and Raze,
-     * records the result, updates wins/losses, and advances time by 1 month.
+     * Simulates a single Best-of-5 series between two players (first to 3 game wins).
+     * Updates player wins/losses for each individual game played and returns series details.
+     */
+    function simulateBestOfFive(stageLabel, playerAId, playerBId) {
+      let scoreA = 0;
+      let scoreB = 0;
+      const games = [];
+
+      while (scoreA < 3 && scoreB < 3) {
+        const aWinsGame = Math.random() < 0.5;
+        const gameWinnerId = aWinsGame ? playerAId : playerBId;
+        const gameLoserId = aWinsGame ? playerBId : playerAId;
+
+        if (aWinsGame) {
+          scoreA += 1;
+        } else {
+          scoreB += 1;
+        }
+
+        state.players[gameWinnerId].wins += 1;
+        state.players[gameLoserId].losses += 1;
+
+        games.push({
+          gameNumber: games.length + 1,
+          winnerId: gameWinnerId,
+          loserId: gameLoserId
+        });
+      }
+
+      const aWonSeries = scoreA === 3;
+      return {
+        stage: stageLabel,
+        isBo5: true,
+        playerAId,
+        playerBId,
+        scoreA,
+        scoreB,
+        winnerId: aWonSeries ? playerAId : playerBId,
+        loserId: aWonSeries ? playerBId : playerAId,
+        games
+      };
+    }
+
+    /**
+     * Simulates either:
+     * - Regular Monthly (Jan–Nov): Round-robin where all 3 players play each other (3 battles).
+     * - December Worlds: Best-of-5 Championship bracket (Semifinal Bo5 + Grand Final Bo5).
      */
     function progressTime() {
       const playedMonthIndex = state.monthIndex;
       const playedLabel = formatTime(playedMonthIndex);
+      const yearNumber = Math.floor(playedMonthIndex / 12) + 1;
 
-      // Completely random 50/50 outcome between Joker and Raze
-      const jokerWins = Math.random() < 0.5;
-      const winnerId = jokerWins ? 'joker' : 'raze';
-      const loserId = jokerWins ? 'raze' : 'joker';
+      if (isWorldsMonth(playedMonthIndex)) {
+        // Seed all 3 players by current wins (random tie-breaker)
+        const seeded = [...PLAYER_IDS].sort((a, b) => {
+          const diff = state.players[b].wins - state.players[a].wins;
+          return diff !== 0 ? diff : Math.random() - 0.5;
+        });
 
-      // Update player win/loss records
-      state.players[winnerId].wins += 1;
-      state.players[loserId].losses += 1;
+        const seed1 = seeded[0];
+        const seed2 = seeded[1];
+        const seed3 = seeded[2];
 
-      // Record monthly result
-      state.history.push({
-        monthIndex: playedMonthIndex,
-        label: playedLabel,
-        winnerId,
-        loserId
-      });
+        // Semifinal (Best of 5): Seed #2 vs Seed #3
+        const semifinal = simulateBestOfFive('Worlds Semifinal (Bo5)', seed2, seed3);
+        // Grand Final (Best of 5): Seed #1 vs Semifinal Winner
+        const grandFinal = simulateBestOfFive('Worlds Grand Final (Bo5)', seed1, semifinal.winnerId);
 
-      // Point selected month in Monthlies view to the newly completed month
-      state.selectedHistoryIndex = state.history.length - 1;
+        const championId = grandFinal.winnerId;
+        state.players[championId].worlds += 1;
 
-      // Advance calendar to next month
-      state.monthIndex += 1;
+        state.history.push({
+          monthIndex: playedMonthIndex,
+          label: playedLabel,
+          isWorlds: true,
+          yearNumber,
+          championId,
+          battles: [semifinal, grandFinal]
+        });
 
-      saveState();
-      render();
+        state.monthIndex += 1;
+        saveState();
+        render();
 
-      // Show instant subtle feedback on the menu
-      const winnerName = state.players[winnerId].name;
-      showToast(`${winnerName} won ${formatShortTime(playedMonthIndex)}`, 'Result');
+        const champName = state.players[championId].name;
+        showToast(`${champName} won Year ${yearNumber} Worlds!`, 'Worlds');
+      } else {
+        // Regular Month: All 3 players play against each other (3 battles)
+        const pairings = [
+          ['joker', 'raze'],
+          ['joker', 'luki'],
+          ['raze', 'luki']
+        ];
+
+        const monthWins = { joker: 0, raze: 0, luki: 0 };
+        const battles = pairings.map(([p1, p2], idx) => {
+          const p1Wins = Math.random() < 0.5;
+          const winnerId = p1Wins ? p1 : p2;
+          const loserId = p1Wins ? p2 : p1;
+
+          state.players[winnerId].wins += 1;
+          state.players[loserId].losses += 1;
+          monthWins[winnerId] += 1;
+
+          return {
+            battleNumber: idx + 1,
+            isBo5: false,
+            playerAId: p1,
+            playerBId: p2,
+            winnerId,
+            loserId
+          };
+        });
+
+        // Determine if one player went 2-0 or if all three tied 1-1
+        const topPlayerId = PLAYER_IDS.find((id) => monthWins[id] === 2) || null;
+
+        state.history.push({
+          monthIndex: playedMonthIndex,
+          label: playedLabel,
+          isWorlds: false,
+          yearNumber,
+          topPlayerId,
+          monthWins,
+          battles
+        });
+
+        state.monthIndex += 1;
+        saveState();
+        render();
+
+        if (topPlayerId) {
+          const topName = state.players[topPlayerId].name;
+          showToast(`${topName} swept ${formatShortTime(playedMonthIndex)} (2-0)`, 'Monthly');
+        } else {
+          showToast(`${formatShortTime(playedMonthIndex)} ended in a 3-way tie (1-1)`, 'Monthly');
+        }
+      }
     }
 
     /**
@@ -291,7 +428,7 @@
       if (toastTimeout) clearTimeout(toastTimeout);
       toastTimeout = setTimeout(() => {
         toastEl.classList.add('hidden');
-      }, 2600);
+      }, 2800);
     }
 
     /**
@@ -299,35 +436,66 @@
      */
     function navigateTo(view) {
       state.currentView = view;
-      if (view === 'monthlies' && state.history.length > 0 && state.selectedHistoryIndex === null) {
-        state.selectedHistoryIndex = state.history.length - 1;
+      if (view === 'monthlies') {
+        // Always open Monthlies on the full list of months
+        state.selectedHistoryIndex = null;
       }
       confirmReset = false;
       render();
     }
 
     /**
-     * Computes ranked player list sorted by wins (descending).
-     * Handles ties cleanly so equal wins share the same rank number.
+     * Updates active sort mode in the Players view ('wins' | 'worlds').
+     */
+    function setPlayerSort(sortBy) {
+      state.playerSortBy = sortBy;
+      saveState();
+      render();
+    }
+
+    /**
+     * Computes ranked player list sorted by either total wins or Worlds titles.
+     * Handles ties cleanly so equal primary metrics share the same rank number.
      */
     function getRankedPlayers() {
-      const list = [
-        { ...state.players.joker },
-        { ...state.players.raze }
-      ];
+      const list = PLAYER_IDS.map((id) => ({ ...state.players[id] }));
+      const sortBy = state.playerSortBy || 'wins';
 
-      // Sort by wins descending, then fewer losses
       list.sort((a, b) => {
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        return a.losses - b.losses;
+        if (sortBy === 'worlds') {
+          if (b.worlds !== a.worlds) return b.worlds - a.worlds;
+          if (b.wins !== a.wins) return b.wins - a.wins;
+          return a.losses - b.losses;
+        } else {
+          if (b.wins !== a.wins) return b.wins - a.wins;
+          if (b.worlds !== a.worlds) return b.worlds - a.worlds;
+          return a.losses - b.losses;
+        }
       });
-
-      const isTied = list[0].wins === list[1].wins;
 
       return list.map((player, index) => {
         const totalGames = player.wins + player.losses;
         const winRate = totalGames > 0 ? Math.round((player.wins / totalGames) * 100) : 0;
-        const rank = isTied ? 1 : index + 1;
+
+        // Competition ranking (1, 1, 3 or 1, 2, 2) based on active sort metric
+        let rank = index + 1;
+        if (index > 0) {
+          const prev = list[index - 1];
+          const sameMetric = sortBy === 'worlds'
+            ? prev.worlds === player.worlds
+            : prev.wins === player.wins;
+          if (sameMetric) {
+            // Find first player with the same metric
+            rank = list.findIndex((p) =>
+              sortBy === 'worlds' ? p.worlds === player.worlds : p.wins === player.wins
+            ) + 1;
+          }
+        }
+
+        const isTied = list.filter((p) =>
+          sortBy === 'worlds' ? p.worlds === player.worlds : p.wins === player.wins
+        ).length > 1;
+
         return {
           ...player,
           rank,
@@ -345,7 +513,10 @@
       const headerLeft = document.getElementById('header-left');
       const headerRight = document.getElementById('header-right');
 
-      headerRight.textContent = formatTime(state.monthIndex);
+      const upcomingWorlds = isWorldsMonth(state.monthIndex);
+      headerRight.textContent = upcomingWorlds
+        ? `${formatTime(state.monthIndex)} • Worlds`
+        : formatTime(state.monthIndex);
 
       if (state.currentView === 'menu') {
         headerLeft.innerHTML = `
@@ -377,14 +548,27 @@
      * and the two menu options: Players and Monthlies.
      */
     function renderMenuView() {
-      const lastMatch = state.history.length > 0 ? state.history[state.history.length - 1] : null;
-      const lastWinnerName = lastMatch ? state.players[lastMatch.winnerId].name : null;
+      const lastEvent = state.history.length > 0 ? state.history[state.history.length - 1] : null;
+      const upcomingIsWorlds = isWorldsMonth(state.monthIndex);
+
+      let latestSummary = 'View monthly & Worlds battles';
+      if (lastEvent) {
+        if (lastEvent.isWorlds) {
+          latestSummary = `Latest (${formatShortTime(lastEvent.monthIndex)} Worlds): ${state.players[lastEvent.championId].name} won`;
+        } else if (lastEvent.topPlayerId) {
+          latestSummary = `Latest (${formatShortTime(lastEvent.monthIndex)}): ${state.players[lastEvent.topPlayerId].name} (2-0)`;
+        } else {
+          latestSummary = `Latest (${formatShortTime(lastEvent.monthIndex)}): 3-way tie (1-1)`;
+        }
+      }
 
       return `
         <div class="view-enter flex-1 flex flex-col justify-between gap-6">
           <!-- Current Time Card -->
-          <div class="rounded-3xl bg-slate-50 border border-slate-200/80 p-6 flex flex-col items-center text-center">
-            <span class="text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-1.5">Current Time</span>
+          <div class="rounded-3xl ${upcomingIsWorlds ? 'bg-amber-50/70 border-amber-200/90' : 'bg-slate-50 border-slate-200/80'} border p-6 flex flex-col items-center text-center">
+            <span class="text-[11px] font-semibold uppercase tracking-widest ${upcomingIsWorlds ? 'text-amber-700' : 'text-slate-400'} mb-1.5">
+              ${upcomingIsWorlds ? 'Championship Month • Worlds' : 'Current Time'}
+            </span>
             <div class="text-3xl font-bold tracking-tight text-slate-900 mb-1">
               ${formatTime(state.monthIndex)}
             </div>
@@ -398,15 +582,17 @@
             <button
               type="button"
               onclick="progressTime()"
-              class="w-full py-3.5 px-5 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2"
+              class="w-full py-3.5 px-5 rounded-2xl ${upcomingIsWorlds ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-900 hover:bg-slate-800'} active:scale-[0.99] text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2"
             >
-              <span>Progress Time</span>
-              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <span>${upcomingIsWorlds ? 'Simulate Worlds (Bo5)' : 'Progress Time'}</span>
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-white/80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
               </svg>
             </button>
-            <span class="text-[11px] text-slate-400 mt-2.5">
-              Simulates ${formatShortTime(state.monthIndex)} & advances to ${formatShortTime(state.monthIndex + 1)}
+            <span class="text-[11px] text-slate-500 mt-2.5">
+              ${upcomingIsWorlds
+                ? `Best-of-5 Worlds in ${formatShortTime(state.monthIndex)} → ${formatShortTime(state.monthIndex + 1)}`
+                : `Simulates all 3 battles in ${formatShortTime(state.monthIndex)} → ${formatShortTime(state.monthIndex + 1)}`}
             </span>
           </div>
 
@@ -428,7 +614,7 @@
                 </div>
                 <div>
                   <div class="text-base font-semibold text-slate-900">Players</div>
-                  <div class="text-xs text-slate-500 mt-0.5">Joker & Raze • Wins, losses & ranking</div>
+                  <div class="text-xs text-slate-500 mt-0.5">Joker, Raze & Luki • Wins, losses & Worlds</div>
                 </div>
               </div>
               <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-400 group-hover:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -450,11 +636,7 @@
                 </div>
                 <div>
                   <div class="text-base font-semibold text-slate-900">Monthlies</div>
-                  <div class="text-xs text-slate-500 mt-0.5">
-                    ${lastMatch
-                      ? `Latest (${formatShortTime(lastMatch.monthIndex)}): ${lastWinnerName} won`
-                      : 'View monthly match results'}
-                  </div>
+                  <div class="text-xs text-slate-500 mt-0.5">${latestSummary}</div>
                 </div>
               </div>
               <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-400 group-hover:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -467,49 +649,62 @@
     }
 
     /**
-     * Renders the Players view displaying Joker and Raze's rankings,
-     * wins, losses, and win percentages.
+     * Renders the Players view displaying Joker, Raze, and Luki with
+     * Sort by Wins / Sort by Worlds controls, rankings, wins, losses, and Worlds titles.
      */
     function renderPlayersView() {
       const ranked = getRankedPlayers();
+      const sortBy = state.playerSortBy || 'wins';
 
       const cardsHtml = ranked.map((player) => {
-        const isJoker = player.id === 'joker';
-        const avatarBg = isJoker ? 'bg-violet-100 text-violet-700' : 'bg-rose-100 text-rose-700';
-        const rankBadge = player.isTied
-          ? `<span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Rank #1 (Tied)</span>`
-          : player.rank === 1
-            ? `<span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">Rank #1</span>`
-            : `<span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Rank #2</span>`;
+        const avatarBg = PLAYER_STYLES[player.id].avatar;
+        const rankLabel = player.isTied ? `Rank #${player.rank} (Tied)` : `Rank #${player.rank}`;
+        const rankBadgeClass = player.rank === 1 && !player.isTied
+          ? 'bg-amber-100 text-amber-800'
+          : 'bg-slate-100 text-slate-600';
+
+        const worldsStatusBadge = player.worlds > 0
+          ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 mt-1">
+               🏆 Worlds Champion · ${player.worlds}x
+             </span>`
+          : `<span class="inline-block text-[11px] font-medium text-slate-400 mt-0.5">
+               No Worlds title yet
+             </span>`;
 
         return `
-          <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div class="flex items-center justify-between mb-4">
-              <div class="flex items-center gap-3.5">
-                <div class="w-12 h-12 rounded-2xl ${avatarBg} font-bold text-lg flex items-center justify-center">
+          <div class="rounded-3xl border border-slate-200 bg-white p-4.5 sm:p-5 shadow-xs">
+            <div class="flex items-start justify-between gap-2 mb-3.5">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl ${avatarBg} font-bold text-base flex items-center justify-center shrink-0">
                   ${player.name.charAt(0)}
                 </div>
                 <div>
-                  <h2 class="text-lg font-bold text-slate-900 leading-tight">${player.name}</h2>
-                  <span class="text-xs text-slate-400">${player.totalGames} ${player.totalGames === 1 ? 'match' : 'matches'} played</span>
+                  <h2 class="text-base font-bold text-slate-900 leading-tight">${player.name}</h2>
+                  ${worldsStatusBadge}
                 </div>
               </div>
-              ${rankBadge}
+              <span class="text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 ${rankBadgeClass}">
+                ${rankLabel}
+              </span>
             </div>
 
-            <!-- Wins / Losses / Win Rate Grid -->
-            <div class="grid grid-cols-3 gap-2.5 pt-3 border-t border-slate-100">
-              <div class="rounded-2xl bg-emerald-50/70 p-3 text-center">
-                <div class="text-xl font-bold text-emerald-700">${player.wins}</div>
-                <div class="text-[11px] font-medium text-emerald-600 uppercase tracking-wide mt-0.5">Wins</div>
+            <!-- Wins / Losses / Worlds / Win Rate Grid -->
+            <div class="grid grid-cols-4 gap-2 pt-3 border-t border-slate-100">
+              <div class="rounded-2xl ${sortBy === 'wins' ? 'bg-emerald-50 ring-1 ring-emerald-200/80' : 'bg-emerald-50/60'} p-2.5 text-center">
+                <div class="text-lg font-bold text-emerald-700">${player.wins}</div>
+                <div class="text-[10px] font-semibold text-emerald-600 uppercase tracking-wide mt-0.5">Wins</div>
               </div>
-              <div class="rounded-2xl bg-slate-50 p-3 text-center">
-                <div class="text-xl font-bold text-slate-700">${player.losses}</div>
-                <div class="text-[11px] font-medium text-slate-500 uppercase tracking-wide mt-0.5">Losses</div>
+              <div class="rounded-2xl bg-slate-50 p-2.5 text-center">
+                <div class="text-lg font-bold text-slate-700">${player.losses}</div>
+                <div class="text-[10px] font-semibold text-slate-500 uppercase tracking-wide mt-0.5">Losses</div>
               </div>
-              <div class="rounded-2xl bg-slate-50 p-3 text-center">
-                <div class="text-xl font-bold text-slate-700">${player.winRate}%</div>
-                <div class="text-[11px] font-medium text-slate-500 uppercase tracking-wide mt-0.5">Win Rate</div>
+              <div class="rounded-2xl ${sortBy === 'worlds' ? 'bg-amber-50 ring-1 ring-amber-300' : 'bg-amber-50/60'} p-2.5 text-center">
+                <div class="text-lg font-bold text-amber-700">${player.worlds}</div>
+                <div class="text-[10px] font-semibold text-amber-700 uppercase tracking-wide mt-0.5">Worlds</div>
+              </div>
+              <div class="rounded-2xl bg-slate-50 p-2.5 text-center">
+                <div class="text-lg font-bold text-slate-700">${player.winRate}%</div>
+                <div class="text-[10px] font-semibold text-slate-500 uppercase tracking-wide mt-0.5">Rate</div>
               </div>
             </div>
           </div>
@@ -517,20 +712,51 @@
       }).join('');
 
       return `
-        <div class="view-enter flex-1 flex flex-col gap-4">
-          <div class="flex items-center justify-between px-1">
+        <div class="view-enter flex-1 flex flex-col gap-3.5">
+          <!-- Sort Controls -->
+          <div class="flex items-center justify-between gap-2 px-0.5">
             <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Standings</span>
-            <span class="text-xs text-slate-400">Sorted by Wins</span>
+            <div class="inline-flex rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onclick="setPlayerSort('wins')"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  sortBy === 'wins'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }"
+              >
+                Sort by Wins
+              </button>
+              <button
+                type="button"
+                onclick="setPlayerSort('worlds')"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  sortBy === 'worlds'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }"
+              >
+                Sort by Worlds
+              </button>
+            </div>
           </div>
+
           ${cardsHtml}
         </div>
       `;
     }
 
     /**
-     * Allows stepping through played months in the Monthlies view.
+     * Opens a specific played month to inspect all of its battles,
+     * or passes null to return to the full list of months.
      */
     function selectHistoryMonth(index) {
+      if (index === null) {
+        state.selectedHistoryIndex = null;
+        render();
+        return;
+      }
       if (index >= 0 && index < state.history.length) {
         state.selectedHistoryIndex = index;
         render();
@@ -538,8 +764,9 @@
     }
 
     /**
-     * Renders the Monthlies view displaying the result of the selected month
-     * as well as a clean scrollable log of all monthly results.
+     * Renders the Monthlies view:
+     * - Default: Lists all played months (with December highlighted as Worlds).
+     * - When a month is clicked: Displays all battles for that month (or Best-of-5 series for Worlds).
      */
     function renderMonthliesView() {
       if (state.history.length === 0) {
@@ -550,9 +777,9 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
             </div>
-            <h2 class="text-base font-semibold text-slate-900 mb-1">No Monthly Results Yet</h2>
-            <p class="text-xs text-slate-500 max-w-[240px] leading-relaxed mb-6">
-              Currently in <span class="font-semibold text-slate-700">${formatTime(state.monthIndex)}</span>. Progress time from the Menu to simulate this month's match.
+            <h2 class="text-base font-semibold text-slate-900 mb-1">No Months Played Yet</h2>
+            <p class="text-xs text-slate-500 max-w-[245px] leading-relaxed mb-6">
+              Currently in <span class="font-semibold text-slate-700">${formatTime(state.monthIndex)}</span>. Progress time from the Menu to simulate matches.
             </p>
             <button
               type="button"
@@ -565,103 +792,206 @@
         `;
       }
 
-      const idx = state.selectedHistoryIndex !== null
-        ? Math.min(state.selectedHistoryIndex, state.history.length - 1)
-        : state.history.length - 1;
+      // Detail View: Show all battles inside the clicked month
+      if (state.selectedHistoryIndex !== null && state.history[state.selectedHistoryIndex]) {
+        const idx = state.selectedHistoryIndex;
+        const event = state.history[idx];
 
-      const match = state.history[idx];
-      const winner = state.players[match.winnerId];
-      const loser = state.players[match.loserId];
-      const isJokerWinner = winner.id === 'joker';
+        let battlesHtml = '';
 
-      const hasPrev = idx > 0;
-      const hasNext = idx < state.history.length - 1;
+        if (event.isWorlds) {
+          // December Worlds (Best of 5 series)
+          battlesHtml = event.battles.map((series) => {
+            const pA = state.players[series.playerAId];
+            const pB = state.players[series.playerBId];
+            const winner = state.players[series.winnerId];
+            const winnerPill = PLAYER_STYLES[winner.id].pill;
 
-      // Build reverse-chronological history list
-      const historyRows = [...state.history].reverse().map((item, revIdx) => {
+            const gamePills = series.games.map((g) => {
+              const gWinner = state.players[g.winnerId];
+              const gStyle = PLAYER_STYLES[g.winnerId].pill;
+              return `
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-lg ${gStyle}">
+                  G${g.gameNumber}: ${gWinner.name}
+                </span>
+              `;
+            }).join('');
+
+            return `
+              <div class="rounded-2xl border border-amber-200/80 bg-white p-4">
+                <div class="flex items-center justify-between mb-2.5">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700">${series.stage}</span>
+                  <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full ${winnerPill}">
+                    ${winner.name} won ${Math.max(series.scoreA, series.scoreB)}-${Math.min(series.scoreA, series.scoreB)}
+                  </span>
+                </div>
+
+                <div class="flex items-center justify-between py-2 px-3 rounded-xl bg-slate-50 mb-2.5">
+                  <span class="text-sm font-bold ${series.winnerId === pA.id ? 'text-slate-900' : 'text-slate-400'}">${pA.name}</span>
+                  <span class="text-sm font-extrabold text-slate-900 px-3 py-0.5 rounded-lg bg-white border border-slate-200">
+                    ${series.scoreA} – ${series.scoreB}
+                  </span>
+                  <span class="text-sm font-bold ${series.winnerId === pB.id ? 'text-slate-900' : 'text-slate-400'}">${pB.name}</span>
+                </div>
+
+                <div class="flex flex-wrap gap-1.5">
+                  ${gamePills}
+                </div>
+              </div>
+            `;
+          }).join('');
+        } else {
+          // Regular Monthly (3 battles: Joker vs Raze, Joker vs Luki, Raze vs Luki)
+          battlesHtml = event.battles.map((battle) => {
+            const pA = state.players[battle.playerAId];
+            const pB = state.players[battle.playerBId];
+            const winner = state.players[battle.winnerId];
+            const winnerPill = PLAYER_STYLES[winner.id].pill;
+
+            return `
+              <div class="rounded-2xl border border-slate-200/90 bg-white p-4 flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                    Battle ${battle.battleNumber}
+                  </div>
+                  <div class="text-sm font-semibold text-slate-800">
+                    <span class="${battle.winnerId === pA.id ? 'font-bold text-slate-900' : 'text-slate-400'}">${pA.name}</span>
+                    <span class="text-slate-300 mx-1.5">vs</span>
+                    <span class="${battle.winnerId === pB.id ? 'font-bold text-slate-900' : 'text-slate-400'}">${pB.name}</span>
+                  </div>
+                </div>
+                <span class="text-xs font-semibold px-3 py-1.5 rounded-full shrink-0 ${winnerPill}">
+                  ${winner.name} won
+                </span>
+              </div>
+            `;
+          }).join('');
+        }
+
+        const headerCardClass = event.isWorlds
+          ? 'rounded-3xl bg-amber-50/80 border border-amber-200/90 p-5'
+          : 'rounded-3xl bg-slate-50 border border-slate-200/80 p-5';
+
+        const summaryText = event.isWorlds
+          ? `🏆 ${state.players[event.championId].name} crowned Year ${event.yearNumber} Worlds Champion`
+          : event.topPlayerId
+            ? `${state.players[event.topPlayerId].name} topped the month (2-0)`
+            : 'All players finished 1-1 (3-way tie)';
+
+        return `
+          <div class="view-enter flex-1 flex flex-col gap-4">
+            <!-- Back to All Months -->
+            <div class="flex items-center justify-between">
+              <button
+                type="button"
+                onclick="selectHistoryMonth(null)"
+                class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/70 px-3 py-2 rounded-xl transition"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+                <span>All Months</span>
+              </button>
+              <span class="text-xs font-medium text-slate-400">
+                ${event.isWorlds ? 'Best of 5 • Worlds' : `${event.battles.length} Battles`}
+              </span>
+            </div>
+
+            <!-- Month / Worlds Banner -->
+            <div class="${headerCardClass}">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] font-bold uppercase tracking-widest ${event.isWorlds ? 'text-amber-700' : 'text-slate-400'}">
+                  ${event.isWorlds ? 'Worlds Championship' : 'Monthly Circuit'}
+                </span>
+                ${event.isWorlds ? '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900">Best of 5</span>' : ''}
+              </div>
+              <h2 class="text-xl font-bold text-slate-900">${event.label}</h2>
+              <p class="text-xs text-slate-600 mt-1">${summaryText}</p>
+            </div>
+
+            <!-- All Battles List -->
+            <div class="flex flex-col gap-2.5">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 px-1">
+                ${event.isWorlds ? 'Worlds Series' : 'All Battles'}
+              </span>
+              ${battlesHtml}
+            </div>
+          </div>
+        `;
+      }
+
+      // Default List View: Show all played months (newest first)
+      const allMonthsRows = [...state.history].reverse().map((item, revIdx) => {
         const originalIdx = state.history.length - 1 - revIdx;
-        const isSelected = originalIdx === idx;
-        const wName = state.players[item.winnerId].name;
-        const badgeColor = item.winnerId === 'joker'
-          ? 'bg-violet-100 text-violet-700'
-          : 'bg-rose-100 text-rose-700';
+
+        if (item.isWorlds) {
+          const champ = state.players[item.championId];
+          const champPill = PLAYER_STYLES[champ.id].pill;
+          return `
+            <button
+              type="button"
+              onclick="selectHistoryMonth(${originalIdx})"
+              class="w-full p-4 rounded-2xl border border-amber-200 bg-amber-50/60 hover:bg-amber-50 active:scale-[0.99] text-left flex items-center justify-between gap-3 transition"
+            >
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-bold text-slate-900">${item.label}</span>
+                  <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900">
+                    Worlds • Bo5
+                  </span>
+                </div>
+                <div class="text-xs text-slate-500 mt-0.5">Tap to view Best-of-5 series</div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${champPill}">
+                  🏆 ${champ.name}
+                </span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </div>
+            </button>
+          `;
+        }
+
+        const badgeHtml = item.topPlayerId
+          ? `<span class="text-xs font-semibold px-2.5 py-1 rounded-full ${PLAYER_STYLES[item.topPlayerId].pill}">
+               ${state.players[item.topPlayerId].name} (2-0)
+             </span>`
+          : `<span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+               Tie (1-1)
+             </span>`;
 
         return `
           <button
             type="button"
             onclick="selectHistoryMonth(${originalIdx})"
-            class="w-full px-4 py-3 rounded-2xl border text-left flex items-center justify-between transition ${
-              isSelected
-                ? 'border-slate-900 bg-slate-50'
-                : 'border-slate-100 bg-white hover:bg-slate-50/70'
-            }"
+            class="w-full p-4 rounded-2xl border border-slate-200/90 bg-white hover:bg-slate-50/80 active:scale-[0.99] text-left flex items-center justify-between gap-3 transition"
           >
-            <span class="text-sm font-medium text-slate-800">${item.label}</span>
-            <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${badgeColor}">
-              ${wName} won
-            </span>
+            <div>
+              <div class="text-sm font-semibold text-slate-900">${item.label}</div>
+              <div class="text-xs text-slate-400 mt-0.5">3 battles • Tap to view</div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              ${badgeHtml}
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </div>
           </button>
         `;
       }).join('');
 
       return `
-        <div class="view-enter flex-1 flex flex-col gap-5">
-          <!-- Selected Month Result Card -->
-          <div class="rounded-3xl bg-slate-50 border border-slate-200/80 p-5">
-            <!-- Month Switcher Header -->
-            <div class="flex items-center justify-between mb-5">
-              <button
-                type="button"
-                onclick="selectHistoryMonth(${idx - 1})"
-                ${hasPrev ? '' : 'disabled'}
-                class="w-9 h-9 rounded-xl border border-slate-200 bg-white flex items-center justify-center text-slate-700 disabled:opacity-35 disabled:pointer-events-none hover:bg-slate-50 transition"
-                aria-label="Previous Month"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-                </svg>
-              </button>
-
-              <div class="text-center">
-                <div class="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Monthly Result</div>
-                <div class="text-base font-bold text-slate-900">${match.label}</div>
-              </div>
-
-              <button
-                type="button"
-                onclick="selectHistoryMonth(${idx + 1})"
-                ${hasNext ? '' : 'disabled'}
-                class="w-9 h-9 rounded-xl border border-slate-200 bg-white flex items-center justify-center text-slate-700 disabled:opacity-35 disabled:pointer-events-none hover:bg-slate-50 transition"
-                aria-label="Next Month"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-                </svg>
-              </button>
-            </div>
-
-            <!-- Winner Showcase -->
-            <div class="rounded-2xl bg-white border border-slate-200/80 p-5 text-center">
-              <div class="w-12 h-12 mx-auto rounded-2xl ${isJokerWinner ? 'bg-violet-100 text-violet-700' : 'bg-rose-100 text-rose-700'} font-bold text-lg flex items-center justify-center mb-2.5">
-                ${winner.name.charAt(0)}
-              </div>
-              <span class="inline-block text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 mb-1.5">
-                Winner
-              </span>
-              <h3 class="text-2xl font-bold text-slate-900">${winner.name}</h3>
-              <p class="text-xs text-slate-400 mt-1">Defeated ${loser.name}</p>
-            </div>
+        <div class="view-enter flex-1 flex flex-col gap-3">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              All Months (${state.history.length})
+            </span>
+            <span class="text-[11px] text-slate-400">Tap a month for battles</span>
           </div>
-
-          <!-- Past Months List -->
-          <div class="flex flex-col gap-2">
-            <div class="flex items-center justify-between px-1">
-              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">All Months (${state.history.length})</span>
-              <span class="text-[11px] text-slate-400">Tap to inspect</span>
-            </div>
-            <div class="flex flex-col gap-2 max-h-48 overflow-y-auto pr-0.5">
-              ${historyRows}
-            </div>
+          <div class="flex flex-col gap-2.5">
+            ${allMonthsRows}
           </div>
         </div>
       `;
@@ -768,12 +1098,12 @@
       ctx.lineWidth = Math.max(2, Math.round(size * 0.02));
       ctx.strokeRect(pad, pad, size - pad * 2, size - pad * 2);
 
-      // Center monogram "J·R"
+      // Center monogram "J·R·L"
       ctx.fillStyle = '#ffffff';
-      ctx.font = `700 ${Math.round(size * 0.34)}px Inter, system-ui, -apple-system, sans-serif`;
+      ctx.font = `700 ${Math.round(size * 0.27)}px Inter, system-ui, -apple-system, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('J·R', size / 2, size * 0.51);
+      ctx.fillText('J·R·L', size / 2, size * 0.51);
 
       // Small emerald status dot at top-right
       ctx.fillStyle = '#10b981';
@@ -802,9 +1132,9 @@
         const scopeUrl = isHttp ? new URL('.', window.location.href).href : './';
 
         const manifest = {
-          name: 'Monthly League — Joker vs Raze',
+          name: 'Monthly League — Joker · Raze · Luki',
           short_name: 'Monthly League',
-          description: 'Minimal 1v1 monthly rivalry tracker for Joker and Raze.',
+          description: 'Minimal 3-player monthly & Worlds rivalry tracker for Joker, Raze, and Luki.',
           start_url: startUrl,
           scope: scopeUrl,
           display: 'standalone',
